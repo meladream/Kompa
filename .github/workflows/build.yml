@@ -1,0 +1,35 @@
+name: Собрать APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o Kompa.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Карта и шрифты
+        run: |
+          W=app/src/main/assets/www
+          mkdir -p $W/vendor $W/fonts
+          curl -fsSL https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js -o $W/vendor/leaflet.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css -o $W/vendor/leaflet.css
+          f () { curl -fsSL "https://cdn.jsdelivr.net/npm/@fontsource/$1@5/files/$2" -o "$W/fonts/$2" || true; }
+          for s in latin cyrillic; do
+            f unbounded unbounded-$s-700-normal.woff2
+            f manrope manrope-$s-400-normal.woff2
+            f manrope manrope-$s-600-normal.woff2
+            f manrope manrope-$s-700-normal.woff2
+            f jetbrains-mono jetbrains-mono-$s-500-normal.woff2
+          done
+      - run: gradle assembleRelease --no-daemon
+      - run: cp app/build/outputs/apk/release/app-release.apk Kompa.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kompa-apk
+          path: Kompa.apk
